@@ -2,6 +2,8 @@
  * PO3 FOB unit price theo SQL cũ.
  *
  * Là đơn giá bình quân từ các dòng SO của style/season/size group đang xem.
+ * Công thức: bình quân gia quyền theo sản lượng của sheet_pri (đơn giá SO).
+ * Không nhân pri_dis (hệ số giảm giá) theo logic PO3 FOB mới.
  * Chỉ đọc dữ liệu trên DB hiện tại (RDS), không dùng pool OLD_DB_*.
  *
  * Tham số: p_style, p_season, p_size_grp.
@@ -285,7 +287,6 @@ SELECT
   SUM(
     CAST(sg.qty AS decimal(18,8))
     * CAST(ISNULL(s.sheet_pri, 0) AS decimal(18,8))
-    * CAST(ISNULL(s.pri_dis, 0) AS decimal(18,8))
   )
   / NULLIF(SUM(CAST(sg.qty AS decimal(18,8))), 0)
     AS avg_so_unit_price,
