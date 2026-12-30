@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import type { StyleDetail } from '../types';
 import { useT, LanguageSwitcher } from '../i18n';
@@ -14,16 +15,18 @@ import {
 import { useStyleDetail } from './hooks';
 import type { CostGroup } from './constants';
 import { errorMessage, storageErrorText } from './utils/error';
+import { type StyleRef } from './utils/photo';
 import SummaryView from './components/SummaryView';
 import CatAstronautLoader from './components/CatAstronautLoader';
 import SizeGroupBar from './components/SizeGroupBar';
-import { FileDown, History, ImageUp, LogIn, LogOut, Search, Users } from 'lucide-react';
+import { FileDown, History, ImageOff, ImageUp, LogIn, LogOut, Search, Users } from 'lucide-react';
 import { exportNodeToA3Pdf, downloadBlob } from './utils/exportPdf';
 import { sizeGroupLabel } from './utils/format';
 import UploadPhotosDialog from './dialogs/UploadPhotosDialog';
 import LoginDialog from './dialogs/LoginDialog';
 import UserManagementDialog from './dialogs/UserManagementDialog';
 import PhotoHistoryDialog from './dialogs/PhotoHistoryDialog';
+import PhotoStylesDialog from './dialogs/PhotoStylesDialog';
 import './page.css';
 
 type UploadKind = 'single' | 'bulk';
@@ -47,6 +50,7 @@ const avatarLabel = (name: string, code: string): string => {
 
 const PoSummaryPage = () => {
   const t = useT();
+  const queryClient = useQueryClient();
   const [inputCode, setInputCode] = useState<string>(DEFAULT_STYLE_CODE);
   const [draftCode, setDraftCode] = useState<string>(DEFAULT_STYLE_CODE);
   const [draftSeason, setDraftSeason] = useState<string>('');
@@ -59,6 +63,9 @@ const PoSummaryPage = () => {
   });
   const [photosOpen, setPhotosOpen] = useState(false);
   const [bulkPhotosOpen, setBulkPhotosOpen] = useState(false);
+  const [missingPhotosOpen, setMissingPhotosOpen] = useState(false);
+  /** Style truyền sang hộp thoại "Tải nhiều ảnh" khi mở từ màn thiếu ảnh */
+  const [bulkTargets, setBulkTargets] = useState<StyleRef[]>([]);
   const [exporting, setExporting] = useState(false);
   const [auth, setAuth] = useState<AuthState>({
     authenticated: false,
@@ -179,12 +186,32 @@ const PoSummaryPage = () => {
   /** Upload là thao tác cần quyền ghi: chưa đăng nhập thì mở hộp thoại đăng nhập trước. */
   const openUpload = (kind: UploadKind) => {
     if (auth.authenticated) {
-      if (kind === 'bulk') setBulkPhotosOpen(true);
-      else setPhotosOpen(true);
+      if (kind === 'bulk') {
+        setBulkTargets([]);
+        setBulkPhotosOpen(true);
+      } else setPhotosOpen(true);
       return;
     }
     setPendingUpload(kind);
     setLoginOpen(true);
+  };
+
+  /** Tải nhiều ảnh từ màn thiếu ảnh: danh sách style đi theo để gợi ý mã hàng. */
+  const openBulkForMissing = (styles: StyleRef[]) => {
+    setBulkTargets(styles);
+    if (auth.authenticated) {
+      setBulkPhotosOpen(true);
+      return;
+    }
+    setPendingUpload('bulk');
+    setLoginOpen(true);
+  };
+
+  const handleBulkPhotosOpenChange = (open: boolean) => {
+    setBulkPhotosOpen(open);
+    if (open) return;
+    // Ảnh vừa tải lên làm thay đổi danh sách thiếu ảnh của màn trước đó.
+    void queryClient.invalidateQueries({ queryKey: ['bom', 'photo-styles'] });
   };
 
   const handleLoginSuccess = (user: AuthUser) => {
@@ -296,6 +323,14 @@ const PoSummaryPage = () => {
           <h1>{t('appTitle')}</h1>
           <div className="head-actions">
             <LanguageSwitcher />
+            <button
+              type="button"
+              className="btn-export"
+              onClick={() => setMissingPhotosOpen(true)}
+            >
+              <ImageOff size={14} />
+              {t('photoStylesTitle')}
+            </button>
             <button
               type="button"
               className="btn-export"
@@ -517,6 +552,11 @@ const PoSummaryPage = () => {
         {renderBody()}
       </main>
 
+      <PhotoStylesDialog
+        open={missingPhotosOpen}
+        onOpenChange={setMissingPhotosOpen}
+        onBulkUpload={openBulkForMissing}
+      />
       <UploadPhotosDialog
         open={photosOpen}
         onOpenChange={setPhotosOpen}
@@ -525,8 +565,8 @@ const PoSummaryPage = () => {
       />
       <UploadPhotosDialog
         open={bulkPhotosOpen}
-        onOpenChange={setBulkPhotosOpen}
-        styles={[]}
+        onOpenChange={handleBulkPhotosOpenChange}
+        styles={bulkTargets}
         bulk
         onAuthRequired={handleSessionExpired}
       />

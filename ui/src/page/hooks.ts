@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   LatestStyle,
+  PhotoStylesQuery,
+  PhotoStylesResponse,
   PoCostDetail,
   StyleDetail,
   UpdatePoCostRequest,
@@ -8,12 +10,24 @@ import type {
 import { ApiError } from '../lib/http';
 import {
   fetchLatestStyle,
+  fetchPhotoStyles,
   fetchStyle,
   patchPoCost,
 } from './api';
 
 export const styleListKey = ['bom', 'styles'] as const;
 export const latestStyleKey = ['bom', 'latest-style'] as const;
+export const photoStylesKey = (query: PhotoStylesQuery) =>
+  [
+    'bom',
+    'photo-styles',
+    query.from,
+    query.to,
+    query.q ?? '',
+    query.buyer ?? '',
+    query.tab ?? 'missing',
+    query.page ?? 1,
+  ] as const;
 export const styleDetailKey = (
   code: string,
   season: string,
@@ -39,6 +53,17 @@ export const useLatestStyle = () =>
     queryFn: fetchLatestStyle,
     retry: retryTransient,
     staleTime: Infinity,
+  });
+
+/** Danh sách phiếu PO1 thiếu ảnh / đã có ảnh trong một khoảng ngày. */
+export const usePhotoStyles = (query: PhotoStylesQuery, enabled = true) =>
+  useQuery<PhotoStylesResponse>({
+    queryKey: photoStylesKey(query),
+    queryFn: () => fetchPhotoStyles(query),
+    enabled,
+    staleTime: 30_000,
+    placeholderData: (previousData) => previousData,
+    retry: retryTransient,
   });
 
 export const useStyleDetail = (
