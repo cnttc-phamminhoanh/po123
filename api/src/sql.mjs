@@ -621,3 +621,50 @@ WHERE (@style_filter = N'' OR style_code LIKE N'%' + @style_filter + N'%')
 ORDER BY uploaded_at DESC, id DESC
 OFFSET @row_offset ROWS FETCH NEXT @row_limit ROWS ONLY
 `;
+
+/**
+ * Mỗi dòng là một cặp style × season, lấy phiếu báo giá PO1 MỚI NHẤT của cặp đó.
+ * Style có nhiều mùa vẫn ra nhiều dòng (mỗi mùa một dòng); nhiều phiếu trong
+ * cùng một mùa thì chỉ giữ phiếu có ngày mới nhất.
+ */
+export const SQL_PHOTO_STYLE_ROWS = `
+WITH base AS (
+  SELECT
+    v.style_code AS style_code,
+    c.cust_name1 AS buyer,
+    LTRIM(RTRIM(pn.season)) AS season,
+    pn.sheet_no AS po1_no,
+    COALESCE(pn.sheet_date, pn.check_date) AS po1_dt
+  FROM sal_po_costing1 pn WITH (NOLOCK)
+  INNER JOIN bas_cust c WITH (NOLOCK) ON c.cust_no = pn.cust_no
+  CROSS APPLY (
+    SELECT CASE
+      WHEN c.cust_name1 LIKE '%HADDAD%' THEN LEFT(REPLACE(pn.def04, ' ', ''), 8)
+      ELSE REPLACE(pn.def04, ' ', '')
+    END AS style_code
+  ) v
+  WHERE pn.sheet_type = 'POCGGI'
+    AND NULLIF(LTRIM(RTRIM(pn.def04)), '') IS NOT NULL
+    AND COALESCE(pn.sheet_date, pn.check_date) >= @date_from
+    AND COALESCE(pn.sheet_date, pn.check_date) < @date_to
+    AND (@q = N'' OR v.style_code LIKE N'%' + @q + N'%'
+         OR LTRIM(RTRIM(pn.season)) LIKE N'%' + @q + N'%')
+),
+ranked AS (
+  SELECT
+    base.*,
+    ROW_NUMBER() OVER (
+      PARTITION BY style_code, season
+      ORDER BY po1_dt DESC, po1_no DESC
+    ) AS rn
+  FROM base
+)
+SELECT
+  style_code,
+  buyer,
+  season,
+  po1_no,
+  CONVERT(varchar(10), po1_dt, 23) AS po1_date
+FROM ranked
+WHERE rn = 1
+`;

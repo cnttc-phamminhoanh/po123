@@ -1,5 +1,7 @@
 import type {
   LatestStyle,
+  PhotoStylesQuery,
+  PhotoStylesResponse,
   PoCostDetail,
   StyleDetail,
   UpdatePoCostRequest,
@@ -63,6 +65,32 @@ export const patchPoCost = async (
     );
   } catch (error) {
     logger.error('Failed to update PO cost', error);
+    throw error;
+  }
+};
+
+const photoStylesParams = (query: PhotoStylesQuery): string => {
+  const params = new URLSearchParams();
+  params.set('from', query.from);
+  params.set('to', query.to);
+  if (query.q) params.set('q', query.q);
+  if (query.buyer) params.set('buyer', query.buyer);
+  if (query.tab) params.set('tab', query.tab);
+  if (query.page) params.set('page', String(query.page));
+  if (query.pageSize) params.set('pageSize', String(query.pageSize));
+  return params.toString();
+};
+
+/** Danh sách phiếu PO1 kèm trạng thái ảnh (chưa có ảnh / đã có ảnh). */
+export const fetchPhotoStyles = async (
+  query: PhotoStylesQuery,
+): Promise<PhotoStylesResponse> => {
+  try {
+    return await apiRequest<PhotoStylesResponse>(
+      `${baseUrl}/photos/styles?${photoStylesParams(query)}`,
+    );
+  } catch (error) {
+    logger.error('Failed to load styles without photos', error);
     throw error;
   }
 };

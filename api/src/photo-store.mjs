@@ -178,6 +178,30 @@ const listStyleFiles = async (styleCode) => {
   return names.filter((name) => name.startsWith(prefix));
 };
 
+/** Khoá tra ảnh của một style: tên file bỏ phần mở rộng. */
+export const photoKeyFor = (styleCode) => fileBase(styleCode);
+
+/**
+ * Đọc thư mục ảnh một lần rồi tra theo khoá, thay vì `stat` từng style.
+ * `dirOk = false` khi thư mục chưa được tạo (chưa upload lần nào).
+ */
+export const getPhotoIndex = async () => {
+  let names;
+  try {
+    names = await readdir(storeDir);
+  } catch (error) {
+    if (error?.code === 'ENOENT') return { dirOk: false, files: new Map() };
+    throw error;
+  }
+  const files = new Map();
+  names.forEach((name) => {
+    if (name.startsWith('.')) return;
+    const key = name.replace(/\.[^.]+$/, '');
+    if (!files.has(key)) files.set(key, name);
+  });
+  return { dirOk: true, files };
+};
+
 const contentTypeOf = (fileName) => {
   const ext = path.extname(fileName).slice(1).toLowerCase();
   if (ext === 'png') return 'image/png';

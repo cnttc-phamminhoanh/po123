@@ -5,6 +5,10 @@ import { config } from './config.mjs';
 import { query } from './db.mjs';
 import { requireAuth } from './auth.mjs';
 import { findStylePhoto, photoUrlFor, recordPhotoUpload, saveStylePhoto } from './photo-store.mjs';
+import {
+  clearPhotoStyleCache,
+  getPhotoStyles,
+} from './photo-styles.mjs';
 import { getLatestStyle, getStyleDetail, getStyleList, styleExists, getCacheStats } from './service.mjs';
 import { SQL_DEBUG_COUNTS } from './sql.mjs';
 
@@ -91,6 +95,23 @@ bomRouter.get(
   }),
 );
 
+bomRouter.get(
+  '/photos/styles',
+  asyncRoute(async (req, res) => {
+    res.json(
+      await getPhotoStyles({
+        from: req.query.from,
+        to: req.query.to,
+        q: req.query.q,
+        buyer: req.query.buyer,
+        tab: req.query.tab,
+        page: req.query.page,
+        pageSize: req.query.pageSize,
+      }),
+    );
+  }),
+);
+
 bomRouter.post(
   '/styles/:code/photo',
   requireAuth,
@@ -110,6 +131,7 @@ bomRouter.post(
       req.user,
       photoAccessContext(req),
     );
+    clearPhotoStyleCache();
     res.status(201).json({ ...saved, photoUpload });
   }),
 );

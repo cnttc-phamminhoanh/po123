@@ -289,3 +289,52 @@ export interface CreatePoRequest {
   otherCosts?: OtherCostInput[];
 }
 
+/** Một dòng màn "Style chưa có ảnh": style × season × phiếu PO1 */
+export interface PhotoStyleRow {
+  styleCode: string;
+  buyer: string;
+  season: string;
+  po1No: string;
+  po1Date: string;
+  hasPhoto: boolean;
+  /** Ảnh đã có (kèm ?v= để đổi ảnh là thấy ngay), rỗng khi chưa có ảnh */
+  photoUrl: string;
+}
+
+export interface PhotoStyleCounts {
+  /** Số dòng (phiếu PO1) chưa có ảnh */
+  missingRows: number;
+  /** Số dòng đã có ảnh */
+  withRows: number;
+  /** Số style khác nhau chưa có ảnh */
+  missingStyles: number;
+  /** Số style khác nhau đã có ảnh */
+  withStyles: number;
+}
+
+export interface PhotoStylesQuery {
+  from: string;
+  to: string;
+  q?: string;
+  buyer?: string;
+  tab?: 'missing' | 'with';
+  page?: number;
+  /** 'all' = lấy toàn bộ danh sách (dùng khi xuất Excel) */
+  pageSize?: number | 'all';
+}
+
+export interface PhotoStylesResponse {
+  /** false khi thư mục ảnh chưa tồn tại (chưa upload lần nào) */
+  dirOk: boolean;
+  from: string;
+  to: string;
+  buyers: string[];
+  counts: PhotoStyleCounts;
+  tab: 'missing' | 'with';
+  page: number;
+  pageSize: number;
+  pages: number;
+  total: number;
+  rows: PhotoStyleRow[];
+}
+
