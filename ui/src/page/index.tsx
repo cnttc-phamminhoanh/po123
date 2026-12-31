@@ -32,7 +32,7 @@ import { sizeGroupLabel } from './utils/format';
 import UploadPhotosDialog from './dialogs/UploadPhotosDialog';
 import LoginDialog from './dialogs/LoginDialog';
 import UserManagementDialog from './dialogs/UserManagementDialog';
-import ChangePasswordDialog from './dialogs/ChangePasswordDialog';
+import MyAccountDialog from './dialogs/MyAccountDialog';
 import PhotoHistoryDialog from './dialogs/PhotoHistoryDialog';
 import './page.css';
 
@@ -391,7 +391,7 @@ const PoSummaryPage = () => {
                       }}
                     >
                       <KeyRound size={14} />
-                      {t('changePassword')}
+                      {t('myAccount')}
                     </button>
                     <button
                       type="button"
@@ -558,8 +558,17 @@ const PoSummaryPage = () => {
         onOpenChange={handleLoginOpenChange}
         onSuccess={handleLoginSuccess}
       />
-      <UserManagementDialog open={usersOpen} onOpenChange={setUsersOpen} />
-      <ChangePasswordDialog open={passwordOpen} onOpenChange={setPasswordOpen} />
+      <UserManagementDialog
+        open={usersOpen}
+        onOpenChange={setUsersOpen}
+        currentUserId={auth.user?.id ?? null}
+      />
+      <MyAccountDialog
+        open={passwordOpen}
+        onOpenChange={setPasswordOpen}
+        user={auth.user}
+        onUpdated={(user) => setAuth({ authenticated: true, user })}
+      />
       <PhotoHistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} />
     </div>
   );

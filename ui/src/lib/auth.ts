@@ -68,6 +68,18 @@ export const updateUser = (
     body: payload,
   });
 
+export const deleteUser = (id: number): Promise<{ id: number }> =>
+  apiRequest<{ id: number }>(`/auth/users/${id}`, { method: 'DELETE' });
+
+/** Người dùng tự cập nhật tên hiển thị (tài khoản ngoài công ty). */
+export const updateProfile = (
+  displayName: string,
+): Promise<{ user: AuthUser }> =>
+  apiRequest<{ user: AuthUser }>('/auth/profile', {
+    method: 'PATCH',
+    body: { displayName },
+  });
+
 export interface PhotoHistoryEntry {
   id: number;
   styleCode: string;

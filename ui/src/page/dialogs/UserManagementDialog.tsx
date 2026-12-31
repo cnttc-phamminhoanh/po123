@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Loader2 } from 'lucide-react';
+import { KeyRound, Loader2, Lock, Trash2, Unlock } from 'lucide-react';
 import { toast } from 'sonner';
-import { createUser, fetchUsers, updateUser } from '../../lib/auth';
+import { createUser, deleteUser, fetchUsers, updateUser } from '../../lib/auth';
 import type { AppUser } from '../../lib/auth';
 import { useT } from '../../i18n';
 import { storageErrorText } from '../utils/error';
@@ -15,11 +15,13 @@ import {
 interface UserManagementDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  currentUserId: number | null;
 }
 
 const UserManagementDialog = ({
   open,
   onOpenChange,
+  currentUserId,
 }: UserManagementDialogProps) => {
   const t = useT();
   const [users, setUsers] = useState<AppUser[]>([]);
@@ -34,6 +36,10 @@ const UserManagementDialog = ({
   const [resetId, setResetId] = useState<number | null>(null);
   const [resetPassword, setResetPassword] = useState('');
   const [resetBusy, setResetBusy] = useState(false);
+  const [confirmId, setConfirmId] = useState<number | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+
+  const passwordTooShort = newPassword.length > 0 && newPassword.length < 8;
 
   const load = async () => {
     setLoading(true);
@@ -52,6 +58,7 @@ const UserManagementDialog = ({
     if (!open) return;
     setResetId(null);
     setResetPassword('');
+    setConfirmId(null);
     setError('');
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -59,7 +66,7 @@ const UserManagementDialog = ({
 
   const handleCreate = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (creating) return;
+    if (creating || newPassword.length < 8) return;
     setCreating(true);
     setError('');
     try {
@@ -119,6 +126,22 @@ const UserManagementDialog = ({
     setResetBusy(false);
   };
 
+  const handleDelete = async (user: AppUser) => {
+    if (deleteBusy) return;
+    setDeleteBusy(true);
+    setError('');
+    try {
+      await deleteUser(user.id);
+      setUsers((prev) => prev.filter((item) => item.id !== user.id));
+      setConfirmId(null);
+      toast.success(`${t('userDeleted')}: ${user.empName || user.username}`);
+    } catch (reason) {
+      setError(storageErrorText(reason, t('userDeleteFailed')));
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -144,45 +167,80 @@ const UserManagementDialog = ({
 
         <div className="user-body">
           <form className="user-create" onSubmit={handleCreate}>
-            <div className="user-create-title">{t('addUser')}</div>
-            <div className="user-create-row">
-              <input
-                className="login-input"
-                placeholder={t('accountCode')}
-                value={newEmpNo}
-                onChange={(event) => setNewEmpNo(event.target.value)}
-                autoComplete="off"
-                maxLength={20}
-                required
-              />
-              <input
-                className="login-input"
-                placeholder={t('displayNamePlaceholder')}
-                value={newName}
-                onChange={(event) => setNewName(event.target.value)}
-                autoComplete="off"
-                maxLength={100}
-              />
-              <input
-                className="login-input"
-                type="password"
-                placeholder={t('newPassword')}
-                value={newPassword}
-                onChange={(event) => setNewPassword(event.target.value)}
-                autoComplete="new-password"
-                minLength={8}
-                required
-              />
-              <select
-                className="user-role-select"
-                value={newRole}
-                onChange={(event) =>
-                  setNewRole(event.target.value as 'admin' | 'user')
-                }
-              >
-                <option value="user">{t('roleUser')}</option>
-                <option value="admin">{t('roleAdmin')}</option>
-              </select>
+            <div>
+              <div className="user-create-title">{t('addUser')}</div>
+              <p className="user-create-sub">{t('userCreateSub')}</p>
+            </div>
+
+            <div className="user-create-grid">
+              <label className="user-field">
+                <span className="user-field-label">{t('accountCode')}</span>
+                <input
+                  className="login-input"
+                  placeholder={t('codeExample')}
+                  value={newEmpNo}
+                  onChange={(event) => setNewEmpNo(event.target.value)}
+                  autoComplete="off"
+                  maxLength={20}
+                  required
+                />
+              </label>
+
+              <label className="user-field">
+                <span className="user-field-label">
+                  {t('userNameLabel')}
+                  <em className="user-field-optional">{t('optional')}</em>
+                </span>
+                <input
+                  className="login-input"
+                  placeholder={t('userNameExample')}
+                  value={newName}
+                  onChange={(event) => setNewName(event.target.value)}
+                  autoComplete="off"
+                  maxLength={100}
+                />
+              </label>
+
+              <label className="user-field">
+                <span className="user-field-label">{t('password')}</span>
+                <input
+                  className="login-input"
+                  type="password"
+                  placeholder={t('passwordMinHint')}
+                  value={newPassword}
+                  onChange={(event) => setNewPassword(event.target.value)}
+                  autoComplete="new-password"
+                  minLength={8}
+                  required
+                />
+                <span
+                  className={
+                    passwordTooShort
+                      ? 'user-field-note user-field-note--error'
+                      : 'user-field-note'
+                  }
+                >
+                  {passwordTooShort ? t('passwordMinError') : t('passwordMinHint')}
+                </span>
+              </label>
+
+              <label className="user-field">
+                <span className="user-field-label">{t('roleLabel')}</span>
+                <select
+                  className="user-role-select"
+                  value={newRole}
+                  onChange={(event) =>
+                    setNewRole(event.target.value as 'admin' | 'user')
+                  }
+                >
+                  <option value="user">{t('roleUser')}</option>
+                  <option value="admin">{t('roleAdmin')}</option>
+                </select>
+              </label>
+            </div>
+
+            <div className="user-create-foot">
+              <p className="user-create-hint">{t('externalUserHint')}</p>
               <button
                 type="submit"
                 className="po-btn po-btn--primary"
@@ -192,7 +250,6 @@ const UserManagementDialog = ({
                 {t('addUser')}
               </button>
             </div>
-            <p className="user-create-hint">{t('externalUserHint')}</p>
           </form>
 
           {error ? (
@@ -241,7 +298,9 @@ const UserManagementDialog = ({
                     </select>
                     <button
                       type="button"
-                      className="po-btn"
+                      className="user-icon-btn"
+                      title={user.active ? t('lockUser') : t('unlockUser')}
+                      aria-label={user.active ? t('lockUser') : t('unlockUser')}
                       disabled={busyId === user.id}
                       onClick={() =>
                         void patchUser(
@@ -251,19 +310,37 @@ const UserManagementDialog = ({
                         )
                       }
                     >
-                      {user.active ? t('lockUser') : t('unlockUser')}
+                      {user.active ? <Lock size={14} /> : <Unlock size={14} />}
                     </button>
                     <button
                       type="button"
-                      className="po-btn"
+                      className="user-icon-btn"
+                      title={t('resetPassword')}
+                      aria-label={t('resetPassword')}
                       disabled={busyId === user.id}
                       onClick={() => {
+                        setConfirmId(null);
                         setResetId(resetId === user.id ? null : user.id);
                         setResetPassword('');
                       }}
                     >
-                      {t('resetPassword')}
+                      <KeyRound size={14} />
                     </button>
+                    {user.id === currentUserId ? null : (
+                      <button
+                        type="button"
+                        className="user-icon-btn user-icon-btn--danger"
+                        title={t('deleteUser')}
+                        aria-label={t('deleteUser')}
+                        disabled={busyId === user.id}
+                        onClick={() => {
+                          setResetId(null);
+                          setConfirmId(confirmId === user.id ? null : user.id);
+                        }}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
                   </div>
                   {resetId === user.id ? (
                     <div className="user-reset">
@@ -285,6 +362,32 @@ const UserManagementDialog = ({
                         {resetBusy ? <Loader2 size={14} className="upload-spin" /> : null}
                         {t('savePassword')}
                       </button>
+                    </div>
+                  ) : null}
+                  {confirmId === user.id ? (
+                    <div className="user-confirm">
+                      <span>{t('deleteUserConfirm')}</span>
+                      <div className="user-confirm-actions">
+                        <button
+                          type="button"
+                          className="po-btn po-btn--danger"
+                          disabled={deleteBusy}
+                          onClick={() => void handleDelete(user)}
+                        >
+                          {deleteBusy ? (
+                            <Loader2 size={14} className="upload-spin" />
+                          ) : null}
+                          {t('deleteUser')}
+                        </button>
+                        <button
+                          type="button"
+                          className="po-btn"
+                          disabled={deleteBusy}
+                          onClick={() => setConfirmId(null)}
+                        >
+                          {t('cancel')}
+                        </button>
+                      </div>
                     </div>
                   ) : null}
                 </div>

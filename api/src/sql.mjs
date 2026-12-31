@@ -479,6 +479,18 @@ OUTPUT INSERTED.id, INSERTED.username, INSERTED.emp_no, INSERTED.emp_name, INSER
 WHERE id = @id
 `;
 
+export const SQL_AUTH_USER_SET_NAME = `
+UPDATE dbo.po_app_user
+SET emp_name = @emp_name, updated_at = SYSUTCDATETIME()
+OUTPUT INSERTED.id, INSERTED.username, INSERTED.emp_no, INSERTED.emp_name, INSERTED.role, INSERTED.is_active, INSERTED.created_at, INSERTED.updated_at
+WHERE id = @id
+`;
+
+export const SQL_AUTH_USER_DELETE = `
+DELETE FROM dbo.po_app_user
+WHERE id = @id
+`;
+
 export const SQL_AUTH_ACTIVE_ADMIN_COUNT = `
 SELECT COUNT(*) AS total
 FROM dbo.po_app_user

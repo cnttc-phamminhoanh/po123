@@ -6,9 +6,11 @@ import {
   authenticate,
   changeOwnPassword,
   createUser,
+  deleteUser,
   ensureUsersReady,
   findUserById,
   listUsers,
+  updateOwnDisplayName,
   updateUser,
   UserError,
 } from './user-store.mjs';
@@ -397,5 +399,44 @@ authRouter.patch(
       password: req.body?.password,
     });
     res.json({ user });
+  }),
+);
+
+/** Admin xóa tài khoản. */
+authRouter.delete(
+  '/users/:id',
+  requireAuth,
+  requireAdmin,
+  route(async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      throw new UserError('USER_NOT_FOUND', 'Không tìm thấy tài khoản.', 404);
+    }
+    const result = await deleteUser(id, req.user.id);
+    res.json(result);
+  }),
+);
+
+/** Người dùng tự cập nhật tên hiển thị của mình (tài khoản ngoài công ty). */
+authRouter.patch(
+  '/profile',
+  requireAuth,
+  route(async (req, res) => {
+    const row = await updateOwnDisplayName(
+      req.user.id,
+      req.body?.displayName ?? req.body?.empName ?? req.body?.name,
+    );
+    if (!row) {
+      throw new UserError('USER_NOT_FOUND', 'Không tìm thấy tài khoản.', 404);
+    }
+    res.json({
+      user: {
+        id: row.id,
+        username: row.username,
+        empNo: row.emp_no ?? null,
+        empName: row.emp_name ?? null,
+        role: row.role,
+      },
+    });
   }),
 );

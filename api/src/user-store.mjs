@@ -7,9 +7,11 @@ import {
   SQL_AUTH_USER_COUNT,
   SQL_AUTH_USER_BY_ID,
   SQL_AUTH_USER_BY_NAME,
+  SQL_AUTH_USER_DELETE,
   SQL_AUTH_USER_INSERT,
   SQL_AUTH_USER_LIST,
   SQL_AUTH_USER_SET_ACTIVE,
+  SQL_AUTH_USER_SET_NAME,
   SQL_AUTH_USER_SET_PASSWORD,
   SQL_AUTH_USER_SET_ROLE,
   SQL_EMP_BY_NO,
@@ -140,15 +142,22 @@ const assertPassword = (password) => {
 };
 
 /**
- * Tên hiển thị cho tài khoản ngoài công ty.
- * Bắt buộc, để lịch sử upload vẫn ghi được ai là người tải ảnh.
+ * Chuẩn hoá tên hiển thị.
+ * - required = false: bỏ trống thì trả về null (admin tạo nhanh, người dùng tự cập nhật sau).
+ * - required = true: bắt buộc 2-100 ký tự.
  */
-const assertDisplayName = (value) => {
+const normalizeDisplayName = (value, { required = false } = {}) => {
   const name = String(value ?? '').trim().replace(/\s+/g, ' ');
+  if (!name) {
+    if (required) {
+      throw new UserError('BAD_DISPLAY_NAME', 'Vui lòng nhập tên hiển thị (2-100 ký tự).');
+    }
+    return null;
+  }
   if (name.length < 2 || name.length > DISPLAY_NAME_MAX) {
     throw new UserError(
       'BAD_DISPLAY_NAME',
-      'Mã này không có trong bảng nhân viên. Hãy nhập tên hiển thị (2-100 ký tự) để tạo tài khoản ngoài công ty.',
+      'Tên hiển thị phải dài từ 2 đến 100 ký tự.',
     );
   }
   return name;
@@ -184,7 +193,7 @@ export const createUser = async ({ empNo, username, password, role, displayName 
   const empNoToStore = isEmployee ? employee.emp_no : null;
   const empNameToStore = isEmployee
     ? employee.emp_name
-    : assertDisplayName(displayName);
+    : normalizeDisplayName(displayName);
 
   const passwordHash = await hashPassword(password);
   const rows = await query(SQL_AUTH_USER_INSERT, {
@@ -292,4 +301,49 @@ export const changeOwnPassword = async (id, currentPassword, newPassword) => {
   const passwordHash = await hashPassword(newPassword);
   await query(SQL_AUTH_USER_SET_PASSWORD, { id, password_hash: passwordHash });
   return findUserById(id);
+};
+
+/** Người dùng tự cập nhật tên hiển thị (chỉ dùng cho tài khoản ngoài công ty). */
+export const updateOwnDisplayName = async (id, displayName) => {
+  const row = await findUserById(id);
+  if (!row || !row.is_active) {
+    throw new UserError('USER_NOT_FOUND', 'Không tìm thấy tài khoản.', 404);
+  }
+  if (row.emp_no) {
+    throw new UserError(
+      'EMPLOYEE_NAME_LOCKED',
+      'Tài khoản nhân viên lấy tên từ bảng nhân viên nên không đổi tên tại đây.',
+      409,
+    );
+  }
+  const name = normalizeDisplayName(displayName, { required: true });
+  await query(SQL_AUTH_USER_SET_NAME, { id, emp_name: name });
+  return findUserById(id);
+};
+
+/** Admin xóa tài khoản. Chặn tự xóa chính mình và xóa quản trị viên cuối cùng. */
+export const deleteUser = async (id, actorId) => {
+  const target = await findUserById(id);
+  if (!target) {
+    throw new UserError('USER_NOT_FOUND', 'Không tìm thấy tài khoản.', 404);
+  }
+  if (Number(id) === Number(actorId)) {
+    throw new UserError(
+      'SELF_DELETE',
+      'Không thể xóa tài khoản đang đăng nhập. Hãy nhờ quản trị viên khác xóa.',
+      409,
+    );
+  }
+  if (target.role === 'admin' && Boolean(target.is_active)) {
+    const admins = await countActiveAdmins();
+    if (admins <= 1) {
+      throw new UserError(
+        'LAST_ADMIN',
+        'Không thể xóa quản trị viên cuối cùng.',
+        409,
+      );
+    }
+  }
+  await query(SQL_AUTH_USER_DELETE, { id });
+  return { id };
 };
