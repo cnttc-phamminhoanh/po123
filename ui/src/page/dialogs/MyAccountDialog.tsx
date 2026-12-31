@@ -149,7 +149,6 @@ const MyAccountDialog = ({
                   {t('saveName')}
                 </button>
               </div>
-              <p className="user-create-hint">{t('myNameHint')}</p>
               {nameError ? (
                 <p className="login-error" role="alert">
                   {nameError}

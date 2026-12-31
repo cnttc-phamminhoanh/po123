@@ -95,7 +95,6 @@ export const translations = {
     saveName: 'Save name',
     nameSaved: 'Display name updated',
     nameSaveFailed: 'Could not update display name',
-    myNameHint: 'This name shows in the photo upload history.',
     employeeNameLocked:
       'Employee accounts take the name from the employee table, so it cannot be changed here.',
     userCreateSub:
@@ -410,7 +409,6 @@ export const translations = {
     saveName: 'Lưu tên',
     nameSaved: 'Đã cập nhật tên hiển thị',
     nameSaveFailed: 'Không cập nhật được tên hiển thị',
-    myNameHint: 'Tên này hiện trong lịch sử upload ảnh.',
     employeeNameLocked:
       'Tài khoản nhân viên lấy tên từ bảng nhân viên nên không đổi tên tại đây.',
     userCreateSub:
@@ -720,7 +718,6 @@ export const translations = {
     saveName: '保存名称',
     nameSaved: '显示名称已更新',
     nameSaveFailed: '无法更新显示名称',
-    myNameHint: '该名称会显示在照片上传历史中。',
     employeeNameLocked: '员工账号的名称来自员工表，无法在此修改。',
     userCreateSub:
       '员工编号创建普通账号。编号不在员工表中则创建外部账号 — 显示名称可以现在填写，也可以留给用户以后自行更新。',
