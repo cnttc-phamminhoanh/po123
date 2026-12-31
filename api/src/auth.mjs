@@ -4,6 +4,7 @@ import { Router } from 'express';
 import { config } from './config.mjs';
 import {
   authenticate,
+  changeOwnPassword,
   createUser,
   ensureUsersReady,
   findUserById,
@@ -173,7 +174,7 @@ const sendError = (res, error) => {
     return true;
   }
   if (error?.number === 2627 || error?.number === 2601) {
-    authError(res, 409, 'USER_EXISTS', 'Mã nhân viên này đã có tài khoản.');
+    authError(res, 409, 'USER_EXISTS', 'Mã này đã có tài khoản.');
     return true;
   }
   return false;
@@ -273,6 +274,55 @@ authRouter.post('/logout', (_req, res) => {
   res.json({ authenticated: false, user: null });
 });
 
+/** Tự đổi mật khẩu: mọi tài khoản đang đăng nhập đều dùng được, không cần admin. */
+authRouter.post(
+  '/password',
+  requireAuth,
+  route(async (req, res) => {
+    const key = clientKey(req, req.user.username);
+    const now = Date.now();
+    if (isRateLimited(key, now)) {
+      authError(
+        res,
+        429,
+        'AUTH_TOO_MANY',
+        'Quá nhiều lần nhập sai. Vui lòng thử lại sau ít phút.',
+      );
+      return;
+    }
+
+    const currentPassword = String(req.body?.currentPassword ?? req.body?.oldPassword ?? '');
+    const newPassword = String(req.body?.newPassword ?? '');
+
+    let row;
+    try {
+      row = await changeOwnPassword(req.user.id, currentPassword, newPassword);
+    } catch (error) {
+      if (error instanceof UserError && error.code === 'WRONG_CURRENT_PASSWORD') {
+        recordFailure(key, now);
+      }
+      throw error;
+    }
+    if (!row) {
+      throw new UserError('USER_NOT_FOUND', 'Không tìm thấy tài khoản.', 404);
+    }
+
+    // Đổi mật khẩu làm mọi phiên cũ hết hiệu lực, nên cấp lại phiên cho chính người vừa đổi
+    // để họ không bị đăng xuất ngay sau khi bấm lưu.
+    setSessionCookie(res, row);
+    res.json({
+      authenticated: true,
+      user: {
+        id: row.id,
+        username: row.username,
+        empNo: row.emp_no ?? null,
+        empName: row.emp_name ?? null,
+        role: row.role,
+      },
+    });
+  }),
+);
+
 /** Quản lý tài khoản: chỉ admin. Tất cả tài khoản đang hoạt động đều upload được. */
 authRouter.get(
   '/users',
@@ -291,6 +341,7 @@ authRouter.post(
   route(async (req, res) => {
     const user = await createUser({
       empNo: req.body?.empNo ?? req.body?.emp_no ?? req.body?.username,
+      displayName: req.body?.displayName ?? req.body?.empName ?? req.body?.name,
       password: req.body?.password,
       role: req.body?.role,
     });

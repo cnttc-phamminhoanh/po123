@@ -27,6 +27,7 @@ const UserManagementDialog = ({
   const [busyId, setBusyId] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [newEmpNo, setNewEmpNo] = useState('');
+  const [newName, setNewName] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [newRole, setNewRole] = useState<'admin' | 'user'>('user');
   const [creating, setCreating] = useState(false);
@@ -64,11 +65,13 @@ const UserManagementDialog = ({
     try {
       const result = await createUser({
         empNo: newEmpNo.trim(),
+        displayName: newName.trim(),
         password: newPassword,
         role: newRole,
       });
       setUsers((prev) => [...prev, result.user]);
       setNewEmpNo('');
+      setNewName('');
       setNewPassword('');
       setNewRole('user');
       toast.success(`${t('userCreated')}: ${result.user.empName || result.user.username}`);
@@ -145,12 +148,20 @@ const UserManagementDialog = ({
             <div className="user-create-row">
               <input
                 className="login-input"
-                placeholder={t('employeeCode')}
+                placeholder={t('accountCode')}
                 value={newEmpNo}
                 onChange={(event) => setNewEmpNo(event.target.value)}
                 autoComplete="off"
                 maxLength={20}
                 required
+              />
+              <input
+                className="login-input"
+                placeholder={t('displayNamePlaceholder')}
+                value={newName}
+                onChange={(event) => setNewName(event.target.value)}
+                autoComplete="off"
+                maxLength={100}
               />
               <input
                 className="login-input"
@@ -181,6 +192,7 @@ const UserManagementDialog = ({
                 {t('addUser')}
               </button>
             </div>
+            <p className="user-create-hint">{t('externalUserHint')}</p>
           </form>
 
           {error ? (
@@ -203,9 +215,14 @@ const UserManagementDialog = ({
                       {user.role === 'admin' ? (
                         <span className="user-badge">{t('roleAdmin')}</span>
                       ) : null}
+                      {user.empNo ? null : (
+                        <span className="user-badge user-badge--external">
+                          {t('externalUser')}
+                        </span>
+                      )}
                     </div>
                     <div className="user-state">
-                      {user.empNo ? `${user.empNo} · ` : ''}
+                      {user.empNo ? `${user.empNo} · ` : `${user.username} · `}
                       {user.active ? t('active') : t('locked')}
                     </div>
                   </div>

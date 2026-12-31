@@ -35,6 +35,16 @@ export const login = (username: string, password: string): Promise<AuthState> =>
 export const logout = (): Promise<AuthState> =>
   apiRequest<AuthState>('/auth/logout', { method: 'POST' });
 
+/** Người dùng tự đổi mật khẩu của mình (cần mật khẩu hiện tại). */
+export const changePassword = (
+  currentPassword: string,
+  newPassword: string,
+): Promise<AuthState> =>
+  apiRequest<AuthState>('/auth/password', {
+    method: 'POST',
+    body: { currentPassword, newPassword },
+  });
+
 export const fetchUsers = (): Promise<{ users: AppUser[] }> =>
   apiRequest<{ users: AppUser[] }>('/auth/users');
 
@@ -42,6 +52,7 @@ export const createUser = (payload: {
   empNo: string;
   password: string;
   role: 'admin' | 'user';
+  displayName?: string;
 }): Promise<{ user: AppUser }> =>
   apiRequest<{ user: AppUser }>('/auth/users', {
     method: 'POST',

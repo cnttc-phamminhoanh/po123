@@ -26,6 +26,7 @@ export class UserError extends Error {
 
 const ROLE_VALUES = new Set(['admin', 'user']);
 const EMP_NO_PATTERN = /^[A-Za-z0-9._-]{1,20}$/;
+const DISPLAY_NAME_MAX = 100;
 
 const toPublicUser = (row) => ({
   id: row.id,
@@ -138,7 +139,28 @@ const assertPassword = (password) => {
   }
 };
 
-export const createUser = async ({ empNo, username, password, role }) => {
+/**
+ * Tên hiển thị cho tài khoản ngoài công ty.
+ * Bắt buộc, để lịch sử upload vẫn ghi được ai là người tải ảnh.
+ */
+const assertDisplayName = (value) => {
+  const name = String(value ?? '').trim().replace(/\s+/g, ' ');
+  if (name.length < 2 || name.length > DISPLAY_NAME_MAX) {
+    throw new UserError(
+      'BAD_DISPLAY_NAME',
+      'Mã này không có trong bảng nhân viên. Hãy nhập tên hiển thị (2-100 ký tự) để tạo tài khoản ngoài công ty.',
+    );
+  }
+  return name;
+};
+
+/**
+ * Tạo tài khoản.
+ * - Mã có trong bas_emp: giữ nguyên cách làm cũ (username = mã, tên lấy từ bảng nhân viên).
+ * - Mã không có trong bas_emp: vẫn tạo được (người ngoài công ty), cần tên hiển thị.
+ *   Khi đó emp_no để trống, emp_name là tên đã nhập — lịch sử upload vẫn đầy đủ.
+ */
+export const createUser = async ({ empNo, username, password, role, displayName }) => {
   const cleanEmpNo = String(empNo ?? username ?? '').trim().toUpperCase();
   assertEmpNo(cleanEmpNo);
   assertPassword(password);
@@ -147,30 +169,28 @@ export const createUser = async ({ empNo, username, password, role }) => {
     throw new UserError('BAD_ROLE', 'Vai trò chỉ có thể là admin hoặc user.');
   }
 
-  const employee = await findEmployee(cleanEmpNo);
-  if (!employee || !employee.emp_name) {
-    throw new UserError(
-      'EMP_NOT_FOUND',
-      'Mã nhân viên không tồn tại.',
-      400,
-    );
-  }
-
   await ensureUsersReady();
-  const existing = await findUserByUsername(employee.emp_no);
+  const existing = await findUserByUsername(cleanEmpNo);
   if (existing) {
     throw new UserError(
       'USER_EXISTS',
-      'Mã nhân viên này đã có tài khoản.',
+      'Mã này đã có tài khoản.',
       409,
     );
   }
 
+  const employee = await findEmployee(cleanEmpNo);
+  const isEmployee = Boolean(employee && employee.emp_name);
+  const empNoToStore = isEmployee ? employee.emp_no : null;
+  const empNameToStore = isEmployee
+    ? employee.emp_name
+    : assertDisplayName(displayName);
+
   const passwordHash = await hashPassword(password);
   const rows = await query(SQL_AUTH_USER_INSERT, {
-    username: employee.emp_no,
-    emp_no: employee.emp_no,
-    emp_name: employee.emp_name,
+    username: isEmployee ? employee.emp_no : cleanEmpNo,
+    emp_no: empNoToStore,
+    emp_name: empNameToStore,
     password_hash: passwordHash,
     role: cleanRole,
   });
@@ -234,4 +254,42 @@ export const updateUser = async (id, patch) => {
     latest = rows[0] ?? latest;
   }
   return toPublicUser(latest);
+};
+
+/**
+ * Người dùng tự đổi mật khẩu của mình.
+ * Bắt buộc nhập đúng mật khẩu hiện tại, mật khẩu mới phải khác mật khẩu cũ.
+ * Trả về bản ghi mới nhất để route cấp lại phiên đăng nhập.
+ */
+export const changeOwnPassword = async (id, currentPassword, newPassword) => {
+  const row = await findUserById(id);
+  if (!row || !row.is_active) {
+    throw new UserError('USER_NOT_FOUND', 'Không tìm thấy tài khoản.', 404);
+  }
+
+  if (typeof currentPassword !== 'string' || !currentPassword) {
+    throw new UserError('BAD_CURRENT_PASSWORD', 'Vui lòng nhập mật khẩu hiện tại.');
+  }
+
+  const valid = await verifyPassword(currentPassword, row.password_hash);
+  if (!valid) {
+    throw new UserError(
+      'WRONG_CURRENT_PASSWORD',
+      'Mật khẩu hiện tại không đúng.',
+      401,
+    );
+  }
+
+  assertPassword(newPassword);
+  const reused = await verifyPassword(newPassword, row.password_hash);
+  if (reused) {
+    throw new UserError(
+      'SAME_PASSWORD',
+      'Mật khẩu mới phải khác mật khẩu hiện tại.',
+    );
+  }
+
+  const passwordHash = await hashPassword(newPassword);
+  await query(SQL_AUTH_USER_SET_PASSWORD, { id, password_hash: passwordHash });
+  return findUserById(id);
 };

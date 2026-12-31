@@ -17,12 +17,22 @@ import { errorMessage, storageErrorText } from './utils/error';
 import SummaryView from './components/SummaryView';
 import CatAstronautLoader from './components/CatAstronautLoader';
 import SizeGroupBar from './components/SizeGroupBar';
-import { FileDown, History, ImageUp, LogIn, LogOut, Search, Users } from 'lucide-react';
+import {
+  FileDown,
+  History,
+  ImageUp,
+  KeyRound,
+  LogIn,
+  LogOut,
+  Search,
+  Users,
+} from 'lucide-react';
 import { exportNodeToA3Pdf, downloadBlob } from './utils/exportPdf';
 import { sizeGroupLabel } from './utils/format';
 import UploadPhotosDialog from './dialogs/UploadPhotosDialog';
 import LoginDialog from './dialogs/LoginDialog';
 import UserManagementDialog from './dialogs/UserManagementDialog';
+import ChangePasswordDialog from './dialogs/ChangePasswordDialog';
 import PhotoHistoryDialog from './dialogs/PhotoHistoryDialog';
 import './page.css';
 
@@ -68,6 +78,7 @@ const PoSummaryPage = () => {
   const [loginOpen, setLoginOpen] = useState(false);
   const [pendingUpload, setPendingUpload] = useState<UploadKind | null>(null);
   const [usersOpen, setUsersOpen] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
@@ -376,6 +387,18 @@ const PoSummaryPage = () => {
                       role="menuitem"
                       onClick={() => {
                         setUserMenuOpen(false);
+                        setPasswordOpen(true);
+                      }}
+                    >
+                      <KeyRound size={14} />
+                      {t('changePassword')}
+                    </button>
+                    <button
+                      type="button"
+                      className="user-menu-item"
+                      role="menuitem"
+                      onClick={() => {
+                        setUserMenuOpen(false);
                         void handleLogout();
                       }}
                     >
@@ -536,6 +559,7 @@ const PoSummaryPage = () => {
         onSuccess={handleLoginSuccess}
       />
       <UserManagementDialog open={usersOpen} onOpenChange={setUsersOpen} />
+      <ChangePasswordDialog open={passwordOpen} onOpenChange={setPasswordOpen} />
       <PhotoHistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} />
     </div>
   );
